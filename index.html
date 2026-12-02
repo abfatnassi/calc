@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calculatrice">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Calculatrice</title>
+<style>
+:root{--key:#333333;--fn:#a5a5a5;--op:#ff9f0a;--slate:#14211d;--slate2:#0c1513;--brass:#c9a45c;--ink:#eef1ec;--mute:#8fa39b}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:#fff;font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none;overflow:hidden}
+body{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* Calculatrice */
+#calc{display:flex;flex-direction:column;justify-content:flex-end;height:100%;max-width:440px;margin:0 auto;padding:0 16px 22px}
+#hint{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:0;right:0;text-align:center;font-size:14px;color:#9a9a9a;padding:0 24px;transition:opacity .4s}
+#display{font-weight:300;text-align:right;font-size:88px;line-height:1.05;padding:0 10px 14px;white-space:nowrap;overflow:hidden;letter-spacing:-1px}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.k{aspect-ratio:1;border:0;border-radius:50%;font-size:36px;color:#fff;background:var(--key);transition:filter .12s}
+.k:active{filter:brightness(1.6)}
+.fn{background:var(--fn);color:#000;font-size:30px}
+.op{background:var(--op);font-size:42px}
+.op.on{background:#fff;color:var(--op)}
+.zero{grid-column:span 2;aspect-ratio:auto;border-radius:999px;text-align:left;padding-left:31px}
+
+/* Coffre */
+#vault{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 0%,#1d2f29 0%,var(--slate) 45%,var(--slate2) 100%);color:var(--ink);padding:calc(env(safe-area-inset-top,0px) + 14px) 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:none;flex-direction:column;overflow-y:auto}
+#vault.open{display:flex;animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pill{border:1px solid rgba(201,164,92,.45);background:transparent;color:var(--brass);border-radius:999px;padding:7px 14px;font-size:15px}
+.pill.solid{background:var(--brass);color:#1a1408;border-color:var(--brass)}
+h1{font-family:ui-serif,"New York",Georgia,serif;font-weight:500;font-size:38px;margin:26px 0 4px;letter-spacing:-.5px}
+.sub{color:var(--mute);font-size:15px;margin:0 0 28px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:22px 14px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;color:var(--ink);padding:0}
+.ico{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-size:28px;font-weight:600;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18)}
+.tile:active .ico{transform:scale(.94)}
+.lbl{font-size:12.5px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.add .ico{background:transparent;border:1.5px dashed rgba(201,164,92,.6);color:var(--brass);box-shadow:none;font-weight:300;font-size:34px}
+.x{position:absolute;top:-6px;right:calc(50% - 40px);width:24px;height:24px;border-radius:50%;background:#e5e5e5;color:#000;border:0;font-size:15px;line-height:24px;display:none}
+.editing .x{display:block}
+.editing .tile:not(.add) .ico{animation:wig .28s infinite alternate}
+@keyframes wig{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+.foot{margin-top:auto;padding-top:32px;color:var(--mute);font-size:13px;text-align:center}
+
+/* Feuilles */
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#sheet.open{display:flex}
+.card{width:100%;max-width:480px;background:#1a2723;color:var(--ink);border-radius:22px 22px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 22px);max-height:82vh;overflow-y:auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.card h2{font-family:ui-serif,"New York",Georgia,serif;font-weight:500;font-size:24px;margin:0 0 14px}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:11px 4px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.07);color:var(--ink);font-size:16px;text-align:left}
+.row .dot{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:600}
+.card label{display:block;font-size:13px;color:var(--mute);margin:16px 0 6px}
+.card input{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#0f1a17;color:var(--ink);font-size:16px;-webkit-user-select:text;user-select:text}
+.acts{display:flex;gap:10px;margin-top:18px}
+.acts .pill{flex:1;padding:11px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);transform:translateX(-50%);background:rgba(30,30,30,.95);color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;max-width:88vw;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<main id="calc" aria-label="Calculatrice">
+  <div id="hint"></div>
+  <div id="display" aria-live="polite">0</div>
+  <div id="keys">
+    <button class="k fn" id="ac" data-f="ac">AC</button>
+    <button class="k fn" data-f="neg">±</button>
+    <button class="k fn" data-f="pct">%</button>
+    <button class="k op" data-op="/">÷</button>
+    <button class="k" data-d="7">7</button><button class="k" data-d="8">8</button><button class="k" data-d="9">9</button>
+    <button class="k op" data-op="*">×</button>
+    <button class="k" data-d="4">4</button><button class="k" data-d="5">5</button><button class="k" data-d="6">6</button>
+    <button class="k op" data-op="-">−</button>
+    <button class="k" data-d="1">1</button><button class="k" data-d="2">2</button><button class="k" data-d="3">3</button>
+    <button class="k op" data-op="+">+</button>
+    <button class="k zero" data-d="0">0</button>
+    <button class="k" data-d=".">,</button>
+    <button class="k op" data-f="eq">=</button>
+  </div>
+</main>
+
+<section id="vault" aria-label="Espace privé">
+  <div class="bar">
+    <button class="pill" id="bEdit">Modifier</button>
+    <div style="display:flex;gap:8px">
+      <button class="pill" id="bSet">Réglages</button>
+      <button class="pill solid" id="bLock">Verrouiller</button>
+    </div>
+  </div>
+  <h1>Coffre</h1>
+  <p class="sub">Touchez une app pour l’ouvrir. Le coffre se verrouille dès que vous quittez l’écran.</p>
+  <div id="grid"></div>
+  <p class="foot">Aucune connexion, aucun suivi. Tout reste sur cet iPhone.</p>
+</section>
+
+<div id="sheet" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const disp=$('#display'),hint=$('#hint'),vault=$('#vault'),grid=$('#grid'),sheet=$('#sheet'),card=$('#card'),toastEl=$('#toast');
+const KH='cv_h',KA='cv_apps';
+const st={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('calc-v1:'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+/* ---------- Calculatrice ---------- */
+let cur='0',prev=null,op=null,fresh=true,secret='',pending=null;
+const fmt=s=>{if(s==='Erreur')return s;const n=s.startsWith('-');if(n)s=s.slice(1);let[i,d]=s.split('.');i=i.replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');return(n?'-':'')+i+(d!==undefined?','+d:'')};
+const toStr=n=>{if(!isFinite(n))return'Erreur';const a=Math.abs(n);if(a>=1e9||(a<1e-8&&n!==0))return n.toExponential(4).replace('e+','e');return String(parseFloat(n.toPrecision(9)))};
+const calc=(a,b,o)=>o==='+'?a+b:o==='-'?a-b:o==='*'?a*b:b===0?NaN:a/b;
+function render(){const t=fmt(cur);disp.textContent=t;const L=t.length;disp.style.fontSize=(L<=6?88:Math.max(38,Math.floor(88*6.3/L)))+'px';$('#ac').textContent=(!fresh&&cur!=='0')?'C':'AC';document.querySelectorAll('[data-op]').forEach(b=>b.classList.toggle('on',fresh&&op===b.dataset.op))}
+function reset(){cur='0';prev=null;op=null;fresh=true;secret='';render()}
+function digit(d){
+  if(cur==='Erreur')reset();
+  if(fresh){secret='';cur=d==='.'?'0.':d;fresh=false}
+  else if(d==='.'){if(cur.includes('.'))return;cur+='.'}
+  else{if(cur.replace(/[-.]/g,'').length>=9)return;cur=cur==='0'?d:cur==='-0'?'-'+d:cur+d}
+  secret=d==='.'?'':(secret+d).slice(-12);render()}
+function setOp(o){if(cur==='Erreur')return;if(op!==null&&!fresh)cur=toStr(calc(prev,parseFloat(cur),op));prev=parseFloat(cur);op=o;fresh=true;secret='';render()}
+async function equals(){
+  const s=secret;secret='';
+  if(op===null&&!fresh&&s.length>=4&&s.length<=8&&s===cur&&await code(s))return;
+  if(op!==null){const b=fresh?prev:parseFloat(cur);cur=toStr(calc(prev,b,op));op=null;prev=null}
+  fresh=true;render()}
+function fn(f){
+  if(f==='eq')return equals();
+  if(f==='ac'){if(!fresh&&cur!=='0'){cur='0';fresh=true;secret='';render()}else reset();return}
+  if(cur==='Erreur')return;
+  if(f==='neg'){cur=cur.startsWith('-')?cur.slice(1):'-'+cur;secret='';render()}
+  if(f==='pct'){cur=toStr(parseFloat(cur)/100);fresh=true;secret='';render()}}
+$('#keys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d)digit(b.dataset.d);else if(b.dataset.op)setOp(b.dataset.op);else fn(b.dataset.f)});
+
+let hintT;function say(t,ms){clearTimeout(hintT);hint.style.opacity=1;hint.textContent=t;if(ms)hintT=setTimeout(()=>{hint.style.opacity=0},ms)}
+function setupHint(){if(!st.get(KH))say('Créez votre code : tapez 4 à 8 chiffres, puis =')}
+async function code(s){
+  const h=st.get(KH);
+  if(!h){
+    if(pending===null){pending=s;say('Retapez le même code, puis =');reset();return true}
+    if(pending===s){st.set(KH,await sha(s));pending=null;say('Code enregistré. Tapez-le puis = pour ouvrir le coffre.',4000);reset();return true}
+    pending=null;say('Les deux codes sont différents. Recommencez : 4 à 8 chiffres, puis =');reset();return true}
+  if(await sha(s)===h){reset();openVault();return true}
+  return false}
+
+/* ---------- Coffre ---------- */
+const PRESETS=[
+ {n:'WhatsApp',u:'whatsapp://',c:'#25D366'},{n:'Telegram',u:'tg://',c:'#2AABEE'},{n:'Signal',u:'sgnl://',c:'#3A76F0'},
+ {n:'Messenger',u:'fb-messenger://',c:'#0084FF'},{n:'Instagram',u:'instagram://',c:'#D6297A'},{n:'Facebook',u:'fb://',c:'#1877F2'},
+ {n:'Snapchat',u:'snapchat://',c:'#E8D400'},{n:'Gmail',u:'googlegmail://',c:'#EA4335'},{n:'Photos',u:'photos-redirect://',c:'#E59A2B'},
+ {n:'Notes',u:'mobilenotes://',c:'#D9B300'}];
+let apps;try{apps=JSON.parse(st.get(KA))}catch(e){}
+if(!Array.isArray(apps))apps=[PRESETS[0]];
+const save=()=>st.set(KA,JSON.stringify(apps));
+let editing=false,launchT,idleT;
+
+function el(tag,props,kids){const e=document.createElement(tag);Object.assign(e,props||{});(kids||[]).forEach(k=>e.append(k));return e}
+function icon(a,cls){const i=el('span',{className:cls,textContent:(a.n||'?').trim().charAt(0).toUpperCase()});i.style.background=a.c||'#4a5a55';return i}
+function drawGrid(){
+  grid.replaceChildren();grid.classList.toggle('editing',editing);
+  apps.forEach((a,idx)=>{
+    const t=el('button',{className:'tile','aria-label':'Ouvrir '+a.n},[icon(a,'ico'),el('span',{className:'lbl',textContent:a.n})]);
+    const x=el('span',{className:'x',textContent:'×'});x.setAttribute('role','button');x.setAttribute('aria-label','Retirer '+a.n);
+    t.append(x);
+    t.onclick=e=>{if(editing){if(e.target===x){apps.splice(idx,1);save();drawGrid()}return}launch(a)};
+    grid.append(t)});
+  const add=el('button',{className:'tile add'},[el('span',{className:'ico',textContent:'+'}),el('span',{className:'lbl',textContent:'Ajouter'})]);
+  add.onclick=openAdd;grid.append(add)}
+function launch(a){clearTimeout(launchT);location.href=a.u;launchT=setTimeout(()=>{if(document.visibilityState==='visible')toast(a.n+' ne s’est pas ouvert. Vérifiez que l’app est installée.')},1800)}
+function openVault(){editing=false;$('#bEdit').textContent='Modifier';drawGrid();vault.classList.add('open');hint.style.opacity=0;bump()}
+function lock(){clearTimeout(idleT);closeSheet();vault.classList.remove('open');reset()}
+function bump(){clearTimeout(idleT);if(vault.classList.contains('open'))idleT=setTimeout(lock,120000)}
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,bump,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(launchT);lock()}});
+window.addEventListener('pagehide',lock);
+$('#bLock').onclick=lock;
+$('#bEdit').onclick=()=>{editing=!editing;$('#bEdit').textContent=editing?'Terminé':'Modifier';drawGrid()};
+
+let toastT;function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>toastEl.style.opacity=0,2800)}
+function openSheet(nodes){card.replaceChildren(...nodes);sheet.classList.add('open')}
+function closeSheet(){sheet.classList.remove('open')}
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
+
+function openAdd(){
+  const have=new Set(apps.map(a=>a.u));
+  const list=PRESETS.filter(p=>!have.has(p.u)).map(p=>{const r=el('button',{className:'row'},[icon(p,'dot'),el('span',{textContent:p.n})]);r.onclick=()=>{apps.push(p);save();drawGrid();closeSheet()};return r});
+  const name=el('input',{placeholder:'Ex. : Banque',maxLength:24}),url=el('input',{placeholder:'Ex. : monapp://',autocapitalize:'off',autocorrect:'off',spellcheck:false});
+  const ok=el('button',{className:'pill solid',textContent:'Ajouter l’app'});
+  ok.onclick=()=>{const n=name.value.trim(),u=url.value.trim();if(!n||!/^[a-z][a-z0-9+.-]*:/i.test(u)){toast('Indiquez un nom et un lien d’app qui se termine par « :// ».');return}
+    apps.push({n,u,c:'#4a6a60'});save();drawGrid();closeSheet()};
+  const cancel=el('button',{className:'pill',textContent:'Annuler',onclick:closeSheet});
+  openSheet([el('h2',{textContent:'Ajouter une app'}),...(list.length?list:[el('p',{className:'sub',textContent:'Toutes les apps proposées sont déjà dans le coffre.'})]),
+    el('label',{textContent:'Autre app : nom'}),name,el('label',{textContent:'Lien de l’app (URL scheme)'}),url,el('div',{className:'acts'},[cancel,ok])])}
+
+$('#bSet').onclick=()=>{
+  const chg=el('button',{className:'row',textContent:'Changer le code secret'});
+  chg.onclick=()=>{if(confirm('Le code actuel sera supprimé. Vous créerez le nouveau sur la calculatrice. Continuer ?')){st.del(KH);pending=null;lock();setupHint()}};
+  const wipe=el('button',{className:'row',textContent:'Remettre le coffre à zéro'});wipe.style.color='#ff7b6b';
+  wipe.onclick=()=>{if(confirm('Le code et la liste des apps seront effacés. Continuer ?')){st.del(KH);st.del(KA);apps=[PRESETS[0]];pending=null;lock();setupHint()}};
+  openSheet([el('h2',{textContent:'Réglages'}),chg,wipe,el('p',{className:'sub',style:'margin:16px 0 0',textContent:'Verrouillage automatique : en quittant l’écran ou après 2 minutes sans activité.'}),el('div',{className:'acts'},[el('button',{className:'pill',textContent:'Fermer',onclick:closeSheet})])])};
+
+render();setupHint();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
