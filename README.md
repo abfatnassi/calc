@@ -21,8 +21,20 @@ Branch `main`, dossier `/ (root)`, puis **Save**.
 | `manifest.json` | Nom, icônes et mode plein écran |
 | `sw.js` | Cache hors ligne |
 | `icon-180.png`, `icon-512.png` | Icônes |
+| `liens.json` | Tuiles ajoutées au coffre (liens publics uniquement) |
 | `robots.txt` | Exclut le site des moteurs de recherche |
 
 ## Licence
 
 MIT
+
+## Ajouter une tuile
+
+Modifier `liens.json` sur GitHub et ajouter une ligne :
+
+```json
+{"n": "Nom", "u": "https://site.com/", "c": "#1A73C9"}
+```
+
+La tuile apparaît à la prochaine ouverture du coffre. Ce dépôt est public :
+n'y mettez jamais d'informations privées.

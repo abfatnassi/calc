@@ -1,0 +1,9 @@
+{
+  "_note": "Tuiles ajoutées au coffre. Ce fichier est public : n'y mettez que des liens publics. n = nom, u = lien, c = couleur.",
+  "apps": [
+    {"n": "WA Business", "u": "https://apps.apple.com/app/id1386412985", "c": "#128C7E"},
+    {"n": "WA Blog", "u": "https://blog.whatsapp.com/", "c": "#1DAA61"},
+    {"n": "WABetaInfo", "u": "https://wabetainfo.com/", "c": "#2F6F4F"},
+    {"n": "9to5Mac", "u": "https://9to5mac.com/", "c": "#1A73C9"}
+  ]
+}

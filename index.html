@@ -54,6 +54,21 @@ h1{font-family:ui-serif,"New York",Georgia,serif;font-weight:500;font-size:38px;
 @keyframes wig{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
 .foot{margin-top:auto;padding-top:32px;color:var(--mute);font-size:13px;text-align:center}
 
+
+/* Navigateur */
+#web{position:fixed;inset:0;z-index:4;background:radial-gradient(120% 80% at 50% 0%,#1d2f29 0%,var(--slate) 45%,var(--slate2) 100%);color:var(--ink);padding:calc(env(safe-area-inset-top,0px) + 14px) 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:none;flex-direction:column;overflow-y:auto}
+#web.open{display:flex;animation:in .2s ease-out}
+#wForm{display:flex;gap:8px;margin-top:4px}
+#wIn{flex:1;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:#0f1a17;color:var(--ink);font-size:17px;-webkit-user-select:text;user-select:text}
+#wIn:focus{outline:2px solid var(--brass);outline-offset:1px}
+#wGo{padding:0 18px;font-size:16px}
+#wAdd{align-self:flex-start;margin-top:12px}
+.sec{font-size:14px;color:var(--mute);margin:28px 0 6px}
+.bm{display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.07)}
+.bm .row{border:0;flex:1;min-width:0}
+.bm .row span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bm .rm{background:none;border:0;color:var(--mute);font-size:22px;padding:8px 6px}
+
 /* Feuilles */
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
 #sheet.open{display:flex}
@@ -103,7 +118,25 @@ h1{font-family:ui-serif,"New York",Georgia,serif;font-weight:500;font-size:38px;
   <h1>Coffre</h1>
   <p class="sub">Touchez une app pour l’ouvrir. Le coffre se verrouille dès que vous quittez l’écran.</p>
   <div id="grid"></div>
-  <p class="foot">Aucune connexion, aucun suivi. Tout reste sur cet iPhone.</p>
+  <p class="foot">Aucun suivi. Votre code, vos favoris et vos réglages restent sur cet iPhone.</p>
+</section>
+
+
+<section id="web" aria-label="Navigateur">
+  <div class="bar">
+    <button class="pill" id="wBack">Retour au coffre</button>
+    <button class="pill solid" id="wLock">Verrouiller</button>
+  </div>
+  <h1>Navigateur</h1>
+  <p class="sub">Tapez une adresse ou une recherche. Les recherches passent par DuckDuckGo, et l’app ne garde aucun historique.</p>
+  <form id="wForm" autocomplete="off">
+    <input id="wIn" type="text" inputmode="url" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Adresse ou recherche" aria-label="Adresse ou recherche">
+    <button class="pill solid" id="wGo" type="submit">Ouvrir</button>
+  </form>
+  <button class="pill" id="wAdd" type="button">Ajouter aux favoris</button>
+  <p class="sec">Favoris</p>
+  <div id="wList"></div>
+  <p class="foot">Les favoris restent dans le coffre, sur cet iPhone uniquement.</p>
 </section>
 
 <div id="sheet" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
@@ -157,30 +190,35 @@ async function code(s){
 
 /* ---------- Coffre ---------- */
 const PRESETS=[
- {n:'WhatsApp',u:'whatsapp://',c:'#25D366'},{n:'Telegram',u:'tg://',c:'#2AABEE'},{n:'Signal',u:'sgnl://',c:'#3A76F0'},
+ {n:'Navigateur',u:'web:',c:'#3d7f8c'},{n:'WhatsApp',u:'whatsapp://',c:'#25D366'},{n:'Telegram',u:'tg://',c:'#2AABEE'},{n:'Signal',u:'sgnl://',c:'#3A76F0'},
  {n:'Messenger',u:'fb-messenger://',c:'#0084FF'},{n:'Instagram',u:'instagram://',c:'#D6297A'},{n:'Facebook',u:'fb://',c:'#1877F2'},
  {n:'Snapchat',u:'snapchat://',c:'#E8D400'},{n:'Gmail',u:'googlegmail://',c:'#EA4335'},{n:'Photos',u:'photos-redirect://',c:'#E59A2B'},
  {n:'Notes',u:'mobilenotes://',c:'#D9B300'}];
 let apps;try{apps=JSON.parse(st.get(KA))}catch(e){}
-if(!Array.isArray(apps))apps=[PRESETS[0]];
+if(!Array.isArray(apps))apps=[PRESETS[0],PRESETS[1]];
+if(!st.get('cv_web')){st.set('cv_web','1');if(!apps.some(a=>a.u==='web:'))apps.unshift(PRESETS[0]);}
 const save=()=>st.set(KA,JSON.stringify(apps));
+const KR='cv_rm';let removed;try{removed=JSON.parse(st.get(KR))}catch(e){}if(!Array.isArray(removed))removed=[];
+async function syncLinks(){try{const r=await fetch('liens.json',{cache:'no-cache'});if(!r.ok)return;const d=await r.json();let ch=false;
+  (d.apps||[]).forEach(a=>{if(a&&typeof a.n==='string'&&typeof a.u==='string'&&/^(https:|[a-z][a-z0-9+.-]*:)/i.test(a.u)&&!/^(javascript|data):/i.test(a.u)&&!apps.some(x=>x.u===a.u)&&!removed.includes(a.u)){apps.push({n:a.n.slice(0,24),u:a.u,c:/^#[0-9a-f]{6}$/i.test(a.c)?a.c:'#4a6a60'});ch=true}});
+  if(ch){save();if(vault.classList.contains('open'))drawGrid()}}catch(e){}}
 let editing=false,launchT,idleT;
 
 function el(tag,props,kids){const e=document.createElement(tag);Object.assign(e,props||{});(kids||[]).forEach(k=>e.append(k));return e}
-function icon(a,cls){const i=el('span',{className:cls,textContent:(a.n||'?').trim().charAt(0).toUpperCase()});i.style.background=a.c||'#4a5a55';return i}
+function icon(a,cls){const i=el('span',{className:cls,textContent:((a.n||'?').trim().split(/\s+/).length>1?(a.n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')):(a.n||'?').trim().charAt(0)).toUpperCase()});i.style.background=a.c||'#4a5a55';return i}
 function drawGrid(){
   grid.replaceChildren();grid.classList.toggle('editing',editing);
   apps.forEach((a,idx)=>{
     const t=el('button',{className:'tile','aria-label':'Ouvrir '+a.n},[icon(a,'ico'),el('span',{className:'lbl',textContent:a.n})]);
     const x=el('span',{className:'x',textContent:'×'});x.setAttribute('role','button');x.setAttribute('aria-label','Retirer '+a.n);
     t.append(x);
-    t.onclick=e=>{if(editing){if(e.target===x){apps.splice(idx,1);save();drawGrid()}return}launch(a)};
+    t.onclick=e=>{if(editing){if(e.target===x){const g=apps.splice(idx,1)[0];if(g&&!removed.includes(g.u)){removed.push(g.u);st.set(KR,JSON.stringify(removed))}save();drawGrid()}return}launch(a)};
     grid.append(t)});
   const add=el('button',{className:'tile add'},[el('span',{className:'ico',textContent:'+'}),el('span',{className:'lbl',textContent:'Ajouter'})]);
   add.onclick=openAdd;grid.append(add)}
-function launch(a){clearTimeout(launchT);location.href=a.u;launchT=setTimeout(()=>{if(document.visibilityState==='visible')toast(a.n+' ne s’est pas ouvert. Vérifiez que l’app est installée.')},1800)}
-function openVault(){editing=false;$('#bEdit').textContent='Modifier';drawGrid();vault.classList.add('open');hint.style.opacity=0;bump()}
-function lock(){clearTimeout(idleT);closeSheet();vault.classList.remove('open');reset()}
+function launch(a){if(a.u==='web:')return openWeb();if(/^https?:/i.test(a.u)){location.href=a.u;return}clearTimeout(launchT);location.href=a.u;launchT=setTimeout(()=>{if(document.visibilityState==='visible')toast(a.n+' ne s’est pas ouvert. Vérifiez que l’app est installée.')},1800)}
+function openVault(){syncLinks();editing=false;$('#bEdit').textContent='Modifier';drawGrid();vault.classList.add('open');hint.style.opacity=0;bump()}
+function lock(){clearTimeout(idleT);closeSheet();$('#web').classList.remove('open');$('#wIn').value='';vault.classList.remove('open');reset()}
 function bump(){clearTimeout(idleT);if(vault.classList.contains('open'))idleT=setTimeout(lock,120000)}
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,bump,{passive:true}));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(launchT);lock()}});
@@ -195,7 +233,7 @@ sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
 
 function openAdd(){
   const have=new Set(apps.map(a=>a.u));
-  const list=PRESETS.filter(p=>!have.has(p.u)).map(p=>{const r=el('button',{className:'row'},[icon(p,'dot'),el('span',{textContent:p.n})]);r.onclick=()=>{apps.push(p);save();drawGrid();closeSheet()};return r});
+  const list=PRESETS.filter(p=>!have.has(p.u)).map(p=>{const r=el('button',{className:'row'},[icon(p,'dot'),el('span',{textContent:p.n})]);r.onclick=()=>{apps.push(p);removed=removed.filter(u=>u!==p.u);st.set(KR,JSON.stringify(removed));save();drawGrid();closeSheet()};return r});
   const name=el('input',{placeholder:'Ex. : Banque',maxLength:24}),url=el('input',{placeholder:'Ex. : monapp://',autocapitalize:'off',autocorrect:'off',spellcheck:false});
   const ok=el('button',{className:'pill solid',textContent:'Ajouter l’app'});
   ok.onclick=()=>{const n=name.value.trim(),u=url.value.trim();if(!n||!/^[a-z][a-z0-9+.-]*:/i.test(u)){toast('Indiquez un nom et un lien d’app qui se termine par « :// ».');return}
@@ -208,8 +246,32 @@ $('#bSet').onclick=()=>{
   const chg=el('button',{className:'row',textContent:'Changer le code secret'});
   chg.onclick=()=>{if(confirm('Le code actuel sera supprimé. Vous créerez le nouveau sur la calculatrice. Continuer ?')){st.del(KH);pending=null;lock();setupHint()}};
   const wipe=el('button',{className:'row',textContent:'Remettre le coffre à zéro'});wipe.style.color='#ff7b6b';
-  wipe.onclick=()=>{if(confirm('Le code et la liste des apps seront effacés. Continuer ?')){st.del(KH);st.del(KA);apps=[PRESETS[0]];pending=null;lock();setupHint()}};
+  wipe.onclick=()=>{if(confirm('Le code et la liste des apps seront effacés. Continuer ?')){st.del(KH);st.del(KA);apps=[PRESETS[0],PRESETS[1]];st.del('cv_bm');st.del(KR);removed=[];pending=null;lock();setupHint()}};
   openSheet([el('h2',{textContent:'Réglages'}),chg,wipe,el('p',{className:'sub',style:'margin:16px 0 0',textContent:'Verrouillage automatique : en quittant l’écran ou après 2 minutes sans activité.'}),el('div',{className:'acts'},[el('button',{className:'pill',textContent:'Fermer',onclick:closeSheet})])])};
+
+
+/* ---------- Navigateur ---------- */
+const KB='cv_bm';
+let bms;try{bms=JSON.parse(st.get(KB))}catch(e){}
+if(!Array.isArray(bms))bms=[];
+const saveBm=()=>st.set(KB,JSON.stringify(bms));
+function toUrl(v){v=v.trim();if(!v)return null;
+  if(/^https?:\/\//i.test(v))return v;
+  if(!/\s/.test(v)&&/^[^\s/]+\.[a-z]{2,}(?::\d+)?(\/.*)?$/i.test(v))return'https://'+v;
+  return'https://duckduckgo.com/?q='+encodeURIComponent(v)}
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+function go(u){if(u)location.href=u}
+function drawBm(){const L=$('#wList');L.replaceChildren();
+  if(!bms.length){L.append(el('p',{className:'sub',style:'margin:6px 0 0',textContent:'Aucun favori. Tapez une adresse, puis touchez Ajouter aux favoris.'}));return}
+  bms.forEach((u,i)=>{const r=el('button',{className:'row'},[icon({n:host(u),c:'#3d7f8c'},'dot'),el('span',{textContent:host(u)})]);r.onclick=()=>go(u);
+    const x=el('button',{className:'rm',textContent:'×','aria-label':'Retirer '+host(u)});x.onclick=()=>{bms.splice(i,1);saveBm();drawBm()};
+    L.append(el('div',{className:'bm'},[r,x]))})}
+function openWeb(){drawBm();$('#web').classList.add('open');bump()}
+$('#wForm').addEventListener('submit',e=>{e.preventDefault();const u=toUrl($('#wIn').value);if(!u){toast('Tapez une adresse ou une recherche.');return}$('#wIn').blur();go(u)});
+$('#wAdd').onclick=()=>{const v=$('#wIn').value.trim();const u=toUrl(v);if(!u||u.includes('duckduckgo.com/?q=')){toast('Tapez d’abord une adresse de site, par exemple google.com.');return}
+  if(bms.includes(u)){toast('Ce site est déjà dans les favoris.');return}bms.push(u);saveBm();drawBm();toast('Ajouté aux favoris.')};
+$('#wBack').onclick=()=>$('#web').classList.remove('open');
+$('#wLock').onclick=lock;
 
 render();setupHint();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
